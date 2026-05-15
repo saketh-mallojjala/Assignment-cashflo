@@ -1,0 +1,71 @@
+{
+  "hard": [
+    {
+      "rule_a": "AP-APR-001",
+      "rule_b": "AP-APR-002",
+      "field": "invoice.grand_total",
+      "overlap_range": [
+        50000.00000000001,
+        100000.0
+      ],
+      "action_a": "REQUIRE_ADDITIONAL_APPROVAL",
+      "action_b": "AUTO_APPROVE",
+      "severity": "hard",
+      "note": "Conditions overlap on invoice.grand_total \u2208 [50000.00000000001, 100000.0] and actions are mutually exclusive."
+    }
+  ],
+  "soft": [
+    {
+      "rule_a": "AP-APR-001",
+      "rule_b": "AP-APR-003",
+      "field": "invoice.grand_total",
+      "overlap_range": [
+        100001.0,
+        1000000.0
+      ],
+      "action_a": "REQUIRE_ADDITIONAL_APPROVAL",
+      "action_b": "ROUTE_FOR_APPROVAL",
+      "severity": "soft",
+      "note": "Overlap exists but actions are compatible (e.g. FLAG + APPROVE)."
+    },
+    {
+      "rule_a": "AP-APR-001",
+      "rule_b": "AP-APR-004",
+      "field": "invoice.grand_total",
+      "overlap_range": [
+        1000001.0,
+        5000000.0
+      ],
+      "action_a": "REQUIRE_ADDITIONAL_APPROVAL",
+      "action_b": "ROUTE_FOR_APPROVAL",
+      "severity": "soft",
+      "note": "Overlap exists but actions are compatible (e.g. FLAG + APPROVE)."
+    },
+    {
+      "rule_a": "AP-APR-001",
+      "rule_b": "AP-APR-005",
+      "field": "invoice.grand_total",
+      "overlap_range": [
+        5000000.000000001,
+        Infinity
+      ],
+      "action_a": "REQUIRE_ADDITIONAL_APPROVAL",
+      "action_b": "ROUTE_FOR_APPROVAL",
+      "severity": "soft",
+      "note": "Overlap exists but actions are compatible (e.g. FLAG + APPROVE)."
+    },
+    {
+      "rule_a": "AP-NTF-001",
+      "rule_b": "AP-NTF-002",
+      "field": "invoice.deviation_age_hours",
+      "overlap_range": [
+        48.0,
+        Infinity
+      ],
+      "action_a": "NOTIFY",
+      "action_b": "ESCALATE",
+      "severity": "soft",
+      "note": "Overlap exists but actions are compatible (e.g. FLAG + APPROVE)."
+    }
+  ]
+}

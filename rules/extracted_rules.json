@@ -1,0 +1,1169 @@
+{
+  "rules": [
+    {
+      "rule_id": "AP-VAL-001",
+      "source_clause": "1.1",
+      "source_text": "Every invoice received must contain the following mandatory fields: Invoice Number, Invoice Date, Vendor GSTIN, Purchase Order Number, and Grand Total Amount.",
+      "category": "VALIDATION",
+      "description": "Flag invoice as 'Incomplete' if any mandatory field is missing.",
+      "condition": {
+        "kind": "condition",
+        "operator": "OR",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.invoice_number",
+            "op": "not_exists",
+            "value": null
+          },
+          {
+            "kind": "operand",
+            "field": "invoice.invoice_date",
+            "op": "not_exists",
+            "value": null
+          },
+          {
+            "kind": "operand",
+            "field": "vendor.gstin",
+            "op": "not_exists",
+            "value": null
+          },
+          {
+            "kind": "operand",
+            "field": "po.exists",
+            "op": "==",
+            "value": false
+          },
+          {
+            "kind": "operand",
+            "field": "invoice.grand_total",
+            "op": "not_exists",
+            "value": null
+          }
+        ]
+      },
+      "action": "FLAG",
+      "action_params": {
+        "flag": "Incomplete"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": {
+        "type": "email",
+        "to": [
+          "ap_clerk"
+        ],
+        "within_minutes": 0,
+        "template_fields": [
+          "invoice_number",
+          "vendor_name"
+        ]
+      },
+      "priority": 10,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-VAL-002",
+      "source_clause": "1.2",
+      "source_text": "If the invoice date is in the future (i.e., later than the current processing date), the invoice must be rejected with reason \"Future-Dated Invoice Not Permitted.\"",
+      "category": "VALIDATION",
+      "description": "Reject invoice if the invoice date is in the future.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.invoice_date",
+            "op": ">",
+            "value": {
+              "expr": "invoice.processing_date"
+            }
+          }
+        ]
+      },
+      "action": "REJECT",
+      "action_params": {
+        "reason": "Future-Dated Invoice Not Permitted"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 10,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-APR-001",
+      "source_clause": "1.3",
+      "source_text": "Handwritten invoices above INR 50,000 require additional approval from the AP Manager before booking.",
+      "category": "APPROVAL",
+      "description": "Route handwritten invoices above INR 50,000 for additional approval by the AP Manager.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.is_handwritten",
+            "op": "==",
+            "value": true
+          },
+          {
+            "kind": "operand",
+            "field": "invoice.grand_total",
+            "op": ">",
+            "value": 50000
+          }
+        ]
+      },
+      "action": "REQUIRE_ADDITIONAL_APPROVAL",
+      "action_params": {
+        "to": "ap_manager"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 90,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-VAL-003",
+      "source_clause": "1.4",
+      "source_text": "If an invoice with the same Invoice Number and Vendor GSTIN already exists in the system, the new invoice must be flagged as 'Potential Duplicate' and held for review.",
+      "category": "VALIDATION",
+      "description": "Flag and hold invoice if a duplicate with the same Invoice Number and Vendor GSTIN exists.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.duplicate_exists",
+            "op": "==",
+            "value": true
+          }
+        ]
+      },
+      "action": "HOLD",
+      "action_params": {
+        "status": "Potential Duplicate"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 10,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TWM-001",
+      "source_clause": "2.1",
+      "source_text": "If the PO Number on the invoice does not match any active PO in the system, the invoice shall be rejected with reason \"Invalid PO Reference.\"",
+      "category": "THREE_WAY_MATCH",
+      "description": "Reject invoice if the PO Number does not match any active PO.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "po.exists",
+            "op": "==",
+            "value": false
+          }
+        ]
+      },
+      "action": "REJECT",
+      "action_params": {
+        "reason": "Invalid PO Reference."
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 30,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TWM-002",
+      "source_clause": "2.2(a)",
+      "source_text": "If the Invoice Total Amount is within +/- 1% of the PO Amount (tolerance), the invoice is auto-approved for booking.",
+      "category": "THREE_WAY_MATCH",
+      "description": "Auto-approve invoice if total amount is within +/- 1% of PO amount.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "derived.amount_variance_pct",
+            "op": ">=",
+            "value": -1
+          },
+          {
+            "kind": "operand",
+            "field": "derived.amount_variance_pct",
+            "op": "<=",
+            "value": 1
+          }
+        ]
+      },
+      "action": "AUTO_APPROVE",
+      "action_params": {},
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 50,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TWM-003",
+      "source_clause": "2.2(b)",
+      "source_text": "If the Invoice Total Amount exceeds the PO Amount by more than 1% but less than 10%, the invoice is routed to the Department Head for approval.",
+      "category": "THREE_WAY_MATCH",
+      "description": "Route invoice to Department Head if invoice total exceeds PO by more than 1% but less than 10%.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "derived.amount_variance_pct",
+            "op": ">",
+            "value": 1
+          },
+          {
+            "kind": "operand",
+            "field": "derived.amount_variance_pct",
+            "op": "<",
+            "value": 10
+          }
+        ]
+      },
+      "action": "ROUTE_FOR_APPROVAL",
+      "action_params": {
+        "to": "department_head"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 50,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TWM-004",
+      "source_clause": "2.2(c)",
+      "source_text": "If the Invoice Total Amount exceeds the PO Amount by 10% or more, the invoice is escalated to the Finance Controller with a mandatory justification note.",
+      "category": "THREE_WAY_MATCH",
+      "description": "Escalate invoice to Finance Controller if invoice total exceeds PO by 10% or more.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "derived.amount_variance_pct",
+            "op": ">=",
+            "value": 10
+          }
+        ]
+      },
+      "action": "ESCALATE",
+      "action_params": {
+        "to": "finance_controller"
+      },
+      "exceptions": [],
+      "requires_justification": true,
+      "notification": null,
+      "priority": 50,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TWM-005",
+      "source_clause": "2.2(d)",
+      "source_text": "If the Invoice Total Amount is less than the PO Amount by more than 5%, a flag \"Under-Invoiced — Verify Partial Delivery\" must be raised.",
+      "category": "THREE_WAY_MATCH",
+      "description": "Flag invoice as under-invoiced if total is less than PO by more than 5%.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "derived.amount_variance_pct",
+            "op": "<",
+            "value": -5
+          }
+        ]
+      },
+      "action": "FLAG",
+      "action_params": {
+        "flag": "Under-Invoiced — Verify Partial Delivery"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 50,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TWM-006",
+      "source_clause": "2.3(b)",
+      "source_text": "If Invoice Quantity > PO Quantity for any line item, the invoice is held with flag \"Quantity Exceeds PO.\"",
+      "category": "THREE_WAY_MATCH",
+      "description": "Hold invoice with flag if any line item's quantity exceeds PO quantity.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice_line.quantity",
+            "op": ">",
+            "value": {
+              "expr": "po_line.quantity"
+            }
+          }
+        ]
+      },
+      "action": "HOLD",
+      "action_params": {
+        "flag": "Quantity Exceeds PO"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 50,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TWM-007",
+      "source_clause": "2.3(c)",
+      "source_text": "If Invoice Unit Rate differs from the PO Unit Rate by more than 2%, the line item is flagged \"Rate Mismatch\" and routed to Procurement for verification.",
+      "category": "THREE_WAY_MATCH",
+      "description": "Flag and route to Procurement if invoice unit rate differs from PO unit rate by more than 2%.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "derived.rate_variance_pct",
+            "op": ">",
+            "value": 2
+          }
+        ]
+      },
+      "action": "FLAG",
+      "action_params": {
+        "flag": "Rate Mismatch"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": {
+        "type": "email",
+        "to": [
+          "procurement"
+        ],
+        "within_minutes": 15,
+        "template_fields": [
+          "invoice_number",
+          "vendor_name",
+          "po_number",
+          "line_item_details",
+          "rate_variance"
+        ]
+      },
+      "priority": 50,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TWM-008",
+      "source_clause": "3.1",
+      "source_text": "For goods-based POs, a valid GRN must exist before the invoice can be booked. If no GRN is found for the referenced PO, the invoice is held with status \"Awaiting GRN.\"",
+      "category": "THREE_WAY_MATCH",
+      "description": "Hold invoice with status 'Awaiting GRN' if no GRN is found for goods-based POs.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "po.is_goods_based",
+            "op": "==",
+            "value": true
+          },
+          {
+            "kind": "operand",
+            "field": "grn.exists",
+            "op": "==",
+            "value": false
+          }
+        ]
+      },
+      "action": "HOLD",
+      "action_params": {
+        "status": "Awaiting GRN"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 60,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TWM-009",
+      "source_clause": "3.2(a)",
+      "source_text": "If Invoice Quantity <= GRN Quantity, the match is accepted.",
+      "category": "THREE_WAY_MATCH",
+      "description": "Auto-approve invoice if invoice quantity is less than or equal to GRN quantity.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice_line.quantity",
+            "op": "<=",
+            "value": {
+              "expr": "grn.quantity_received"
+            }
+          }
+        ]
+      },
+      "action": "AUTO_APPROVE",
+      "action_params": {},
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 60,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TWM-010",
+      "source_clause": "3.2(b)",
+      "source_text": "If Invoice Quantity > GRN Quantity, the invoice is rejected with reason \"Invoice Qty Exceeds Received Qty. Refer Section 2.3(b) for PO-level escalation.\"",
+      "category": "THREE_WAY_MATCH",
+      "description": "Reject invoice if invoice quantity exceeds GRN quantity.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice_line.quantity",
+            "op": ">",
+            "value": {
+              "expr": "grn.quantity_received"
+            }
+          }
+        ]
+      },
+      "action": "REJECT",
+      "action_params": {
+        "reason": "Invoice Qty Exceeds Received Qty. Refer Section 2.3(b) for PO-level escalation."
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 60,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TWM-011",
+      "source_clause": "3.3",
+      "source_text": "GRN Date must be on or before the Invoice Date. If the GRN Date is after the Invoice Date, the invoice is flagged with 'GRN Post-Dated — Verify Receipt Timeline.'",
+      "category": "THREE_WAY_MATCH",
+      "description": "Flag invoice if GRN Date is after the Invoice Date.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "grn.grn_date",
+            "op": ">",
+            "value": {
+              "expr": "invoice.invoice_date"
+            }
+          }
+        ]
+      },
+      "action": "FLAG",
+      "action_params": {
+        "flag": "GRN Post-Dated — Verify Receipt Timeline"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 60,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-CMP-001",
+      "source_clause": "4.1",
+      "source_text": "The vendor's GSTIN on the invoice must match the GSTIN registered in the vendor master. If there is a mismatch, the invoice is rejected with reason \"GSTIN Mismatch — Update Vendor Master or Verify Invoice.\"",
+      "category": "COMPLIANCE",
+      "description": "Reject invoice if vendor GSTIN does not match the GSTIN in the vendor master.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "vendor.gstin_in_master",
+            "op": "==",
+            "value": false
+          }
+        ]
+      },
+      "action": "REJECT",
+      "action_params": {
+        "reason": "GSTIN Mismatch — Update Vendor Master or Verify Invoice."
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 70,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-CMP-002",
+      "source_clause": "4.2",
+      "source_text": "The PAN embedded in the vendor's GSTIN (characters 3–12) must match the PAN on file. Failure triggers a compliance hold.",
+      "category": "COMPLIANCE",
+      "description": "Hold invoice for compliance if PAN in GSTIN does not match PAN on file.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "vendor.pan_matches_gstin",
+            "op": "==",
+            "value": false
+          }
+        ]
+      },
+      "action": "HOLD",
+      "action_params": {
+        "status": "Compliance Hold"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 70,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TAX-001",
+      "source_clause": "4.3(a)",
+      "source_text": "Total Taxable Amount + Total Tax Amount must equal the Grand Total (within INR 1 tolerance for rounding).",
+      "category": "TAX",
+      "description": "Flag if Total Taxable Amount + Total Tax Amount does not equal Grand Total within INR 1 tolerance.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "derived.tax_sum_diff",
+            "op": ">",
+            "value": 1
+          }
+        ]
+      },
+      "action": "FLAG",
+      "action_params": {
+        "flag": "Tax Calculation Error"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 70,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TAX-002",
+      "source_clause": "4.3(b)",
+      "source_text": "If the supply is intra-state, CGST and SGST must each be present and equal.",
+      "category": "TAX",
+      "description": "Flag if intra-state supply does not have equal CGST and SGST.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "supply.is_intra_state",
+            "op": "==",
+            "value": true
+          },
+          {
+            "kind": "operand",
+            "field": "invoice.cgst_total",
+            "op": "!=",
+            "value": {
+              "expr": "invoice.sgst_total"
+            }
+          }
+        ]
+      },
+      "action": "FLAG",
+      "action_params": {
+        "flag": "Tax Calculation Error: CGST and SGST must be equal for intra-state supply"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 70,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-TAX-003",
+      "source_clause": "4.3(c)",
+      "source_text": "If the supply is inter-state, IGST must be present and CGST/SGST must be zero.",
+      "category": "TAX",
+      "description": "Flag if inter-state supply has incorrect tax structure: IGST missing or CGST/SGST not zero.",
+      "condition": {
+        "kind": "condition",
+        "operator": "OR",
+        "operands": [
+          {
+            "kind": "condition",
+            "operator": "AND",
+            "operands": [
+              {
+                "kind": "operand",
+                "field": "supply.is_intra_state",
+                "op": "==",
+                "value": false
+              },
+              {
+                "kind": "operand",
+                "field": "invoice.igst_total",
+                "op": "<=",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "kind": "condition",
+            "operator": "AND",
+            "operands": [
+              {
+                "kind": "operand",
+                "field": "supply.is_intra_state",
+                "op": "==",
+                "value": false
+              },
+              {
+                "kind": "operand",
+                "field": "invoice.cgst_total",
+                "op": ">",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "kind": "condition",
+            "operator": "AND",
+            "operands": [
+              {
+                "kind": "operand",
+                "field": "supply.is_intra_state",
+                "op": "==",
+                "value": false
+              },
+              {
+                "kind": "operand",
+                "field": "invoice.sgst_total",
+                "op": ">",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "action": "FLAG",
+      "action_params": {
+        "flag": "Tax Calculation Error"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 70,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-CMP-003",
+      "source_clause": "4.4",
+      "source_text": "Place of Supply must match the state code in the buyer's GSTIN. If mismatched, flag \"Place of Supply Mismatch.\"",
+      "category": "COMPLIANCE",
+      "description": "Flag if Place of Supply does not match the state code in the buyer's GSTIN.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.place_of_supply",
+            "op": "!=",
+            "value": {
+              "expr": "buyer.gstin_state_code"
+            }
+          }
+        ]
+      },
+      "action": "FLAG",
+      "action_params": {
+        "flag": "Place of Supply Mismatch"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 70,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-APR-002",
+      "source_clause": "5.1",
+      "source_text": "Invoices up to INR 1,00,000: Auto-approved if all validations in Sections 1–4 pass.",
+      "category": "APPROVAL",
+      "description": "Auto-approve invoices up to INR 1,00,000.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.grand_total",
+            "op": "<=",
+            "value": 100000
+          }
+        ]
+      },
+      "action": "AUTO_APPROVE",
+      "action_params": {},
+      "exceptions": [
+        {
+          "rule_id": "AP-APR-002",
+          "source_clause": "5.5",
+          "source_text": "Exception for watchlist vendors.",
+          "category": "APPROVAL",
+          "description": "Route for approval if vendor is on the watchlist.",
+          "condition": {
+            "kind": "condition",
+            "operator": "AND",
+            "operands": [
+              {
+                "kind": "operand",
+                "field": "vendor.is_watchlist",
+                "op": "==",
+                "value": true
+              }
+            ]
+          },
+          "action": "ROUTE_FOR_APPROVAL",
+          "action_params": {
+            "to": "department_head"
+          },
+          "exceptions": [],
+          "requires_justification": false,
+          "notification": null,
+          "priority": 90,
+          "confidence": 0.7
+        },
+        {
+          "rule_id": "AP-APR-006",
+          "source_clause": "5.5",
+          "source_text": "Exception to Section 5.1: If the vendor is on the \"Watch List\" (compliance or payment history issues), all invoices regardless of amount require Department Head approval.",
+          "category": "APPROVAL",
+          "description": "Route invoice for Department Head approval if vendor is on the Watch List.",
+          "condition": {
+            "kind": "condition",
+            "operator": "AND",
+            "operands": [
+              {
+                "kind": "operand",
+                "field": "vendor.is_watchlist",
+                "op": "==",
+                "value": true
+              }
+            ]
+          },
+          "action": "ROUTE_FOR_APPROVAL",
+          "action_params": {
+            "to": "department_head"
+          },
+          "exceptions": [],
+          "requires_justification": false,
+          "notification": null,
+          "priority": 90,
+          "confidence": 0.9
+        }
+      ],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 90,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-APR-003",
+      "source_clause": "5.2",
+      "source_text": "Invoices between INR 1,00,001 and INR 10,00,000: Require approval from the Department Head.",
+      "category": "APPROVAL",
+      "description": "Route invoices between INR 1,00,001 and INR 10,00,000 for approval to the Department Head.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.grand_total",
+            "op": ">=",
+            "value": 100001
+          },
+          {
+            "kind": "operand",
+            "field": "invoice.grand_total",
+            "op": "<=",
+            "value": 1000000
+          }
+        ]
+      },
+      "action": "ROUTE_FOR_APPROVAL",
+      "action_params": {
+        "to": "department_head"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 90,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-APR-004",
+      "source_clause": "5.3",
+      "source_text": "Invoices between INR 10,00,001 and INR 50,00,000: Require approval from the Finance Controller.",
+      "category": "APPROVAL",
+      "description": "Route invoices between INR 10,00,001 and INR 50,00,000 for approval to the Finance Controller.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.grand_total",
+            "op": ">=",
+            "value": 1000001
+          },
+          {
+            "kind": "operand",
+            "field": "invoice.grand_total",
+            "op": "<=",
+            "value": 5000000
+          }
+        ]
+      },
+      "action": "ROUTE_FOR_APPROVAL",
+      "action_params": {
+        "to": "finance_controller"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 90,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-APR-005",
+      "source_clause": "5.4",
+      "source_text": "Invoices above INR 50,00,000: Require approval from the CFO.",
+      "category": "APPROVAL",
+      "description": "Route invoices above INR 50,00,000 for approval to the CFO.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.grand_total",
+            "op": ">",
+            "value": 5000000
+          }
+        ]
+      },
+      "action": "ROUTE_FOR_APPROVAL",
+      "action_params": {
+        "to": "cfo"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 90,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-NTF-001",
+      "source_clause": "6.1",
+      "source_text": "Any deviation detected during the three-way match (Sections 2–3) must trigger an email notification to the relevant stakeholder within 15 minutes of detection.",
+      "category": "NOTIFICATION",
+      "description": "Trigger email notification for any deviation detected during the three-way match.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.deviation_age_hours",
+            "op": ">=",
+            "value": 0
+          }
+        ]
+      },
+      "action": "NOTIFY",
+      "action_params": {},
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": {
+        "type": "email",
+        "to": [
+          "ap_manager",
+          "procurement"
+        ],
+        "within_minutes": 15,
+        "template_fields": [
+          "invoice_number",
+          "vendor_name",
+          "po_number",
+          "deviation_type",
+          "deviation_details"
+        ]
+      },
+      "priority": 100,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-NTF-002",
+      "source_clause": "6.3",
+      "source_text": "If a deviation is not resolved within 48 hours, an automatic escalation email must be sent to the next level approver as defined in Section 5.",
+      "category": "NOTIFICATION",
+      "description": "Escalate unresolved deviations after 48 hours to the next level approver.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.deviation_age_hours",
+            "op": ">=",
+            "value": 48
+          }
+        ]
+      },
+      "action": "ESCALATE",
+      "action_params": {
+        "to": "department_head"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": {
+        "type": "email",
+        "to": [
+          "department_head"
+        ],
+        "within_minutes": 0,
+        "template_fields": [
+          "invoice_number",
+          "vendor_name",
+          "po_number",
+          "deviation_type",
+          "deviation_details",
+          "recommended_action"
+        ]
+      },
+      "priority": 100,
+      "confidence": 0.9
+    },
+    {
+      "rule_id": "AP-NTF-003",
+      "source_clause": "6.4",
+      "source_text": "Critical deviations (amount variance > 10% or compliance failures from Section 4) must trigger an immediate email to the Finance Controller and the Internal Audit team simultaneously.",
+      "category": "NOTIFICATION",
+      "description": "Notify Finance Controller and Internal Audit for critical deviations: amount variance > 10% or compliance failures.",
+      "condition": {
+        "kind": "condition",
+        "operator": "OR",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "derived.amount_variance_pct",
+            "op": ">",
+            "value": 10
+          },
+          {
+            "kind": "condition",
+            "operator": "OR",
+            "operands": [
+              {
+                "kind": "operand",
+                "field": "vendor.gstin_in_master",
+                "op": "==",
+                "value": false
+              },
+              {
+                "kind": "operand",
+                "field": "vendor.pan_matches_gstin",
+                "op": "==",
+                "value": false
+              }
+            ]
+          }
+        ]
+      },
+      "action": "NOTIFY",
+      "action_params": {},
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": {
+        "type": "email",
+        "to": [
+          "finance_controller",
+          "internal_audit"
+        ],
+        "within_minutes": 0,
+        "template_fields": [
+          "invoice_number",
+          "vendor_name",
+          "po_number",
+          "deviation_type",
+          "deviation_details",
+          "recommended_action"
+        ]
+      },
+      "priority": 100,
+      "confidence": 0.9
+    },
+    {
+      "rule_id": "AP-DIG-001",
+      "source_clause": "7.1",
+      "source_text": "For invoices above INR 10,00,000, a valid QR code must be present on the invoice as per GST e-invoicing norms. If the QR code is missing, the invoice is held with status \"QR Code Missing — E-Invoice Compliance Required.\"",
+      "category": "DIGITAL",
+      "description": "Hold invoice if above INR 10,00,000 and QR code is missing.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.grand_total",
+            "op": ">",
+            "value": 1000000
+          },
+          {
+            "kind": "operand",
+            "field": "invoice.has_qr_code",
+            "op": "==",
+            "value": false
+          }
+        ]
+      },
+      "action": "HOLD",
+      "action_params": {
+        "status": "QR Code Missing — E-Invoice Compliance Required"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 80,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-DIG-002",
+      "source_clause": "7.2",
+      "source_text": "If a QR code is present, the Invoice Number and Vendor GSTIN extracted from the QR code must match the corresponding fields on the invoice face. Any mismatch results in a \"QR Validation Failed\" flag.",
+      "category": "DIGITAL",
+      "description": "Flag invoice if QR code data does not match invoice fields.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.has_qr_code",
+            "op": "==",
+            "value": true
+          },
+          {
+            "kind": "operand",
+            "field": "invoice.qr_invoice_number",
+            "op": "!=",
+            "value": {
+              "expr": "invoice.invoice_number"
+            }
+          },
+          {
+            "kind": "operand",
+            "field": "invoice.qr_vendor_gstin",
+            "op": "!=",
+            "value": {
+              "expr": "vendor.gstin"
+            }
+          }
+        ]
+      },
+      "action": "FLAG",
+      "action_params": {
+        "flag": "QR Validation Failed"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 80,
+      "confidence": 1.0
+    },
+    {
+      "rule_id": "AP-DIG-003",
+      "source_clause": "7.3",
+      "source_text": "If present and invalid, flag \"Signature Verification Failed\" for manual review.",
+      "category": "DIGITAL",
+      "description": "Flag invoice for manual review if digital signature is present and invalid.",
+      "condition": {
+        "kind": "condition",
+        "operator": "AND",
+        "operands": [
+          {
+            "kind": "operand",
+            "field": "invoice.has_digital_signature",
+            "op": "==",
+            "value": true
+          },
+          {
+            "kind": "operand",
+            "field": "invoice.digital_signature_valid",
+            "op": "==",
+            "value": false
+          }
+        ]
+      },
+      "action": "FLAG",
+      "action_params": {
+        "flag": "Signature Verification Failed"
+      },
+      "exceptions": [],
+      "requires_justification": false,
+      "notification": null,
+      "priority": 80,
+      "confidence": 1.0
+    }
+  ],
+  "metadata": {
+    "model": "gpt-4o",
+    "clause_count": 39,
+    "skipped_umbrella_clauses": [
+      "2.2",
+      "2.3",
+      "3.2",
+      "4.3"
+    ]
+  }
+}

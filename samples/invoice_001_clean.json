@@ -1,0 +1,48 @@
+{
+  "_description": "Small clean invoice (<=1L), all validations pass, vendor not on watchlist. Expected: AUTO_APPROVE.",
+  "invoice": {
+    "invoice_number": "INV-08-99001",
+    "invoice_date": "2026-05-10",
+    "processing_date": "2026-05-14",
+    "grand_total": 82500,
+    "total_taxable": 75000,
+    "total_tax": 7500,
+    "cgst_total": 3750,
+    "sgst_total": 3750,
+    "igst_total": 0,
+    "place_of_supply": "27",
+    "is_handwritten": false,
+    "has_qr_code": false,
+    "qr_invoice_number": null,
+    "qr_vendor_gstin": null,
+    "has_digital_signature": false,
+    "digital_signature_valid": null,
+    "duplicate_exists": false,
+    "deviation_age_hours": 0,
+    "lines": [
+      {"po_line_id": 1, "quantity": 5, "unit_rate": 15000}
+    ]
+  },
+  "po": {
+    "exists": true,
+    "is_active": true,
+    "total_amount": 82500,
+    "is_goods_based": false,
+    "lines": [
+      {"id": 1, "quantity": 5, "unit_rate": 15000}
+    ]
+  },
+  "grn": {
+    "exists": false,
+    "lines": []
+  },
+  "vendor": {
+    "gstin": "27ACPC2593C1Z7",
+    "pan": "ACPC2593C",
+    "gstin_in_master": true,
+    "pan_matches_gstin": true,
+    "is_watchlist": false
+  },
+  "buyer": {"gstin_state_code": "27"},
+  "supply": {"is_intra_state": true}
+}

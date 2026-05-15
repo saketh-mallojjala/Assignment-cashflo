@@ -1,0 +1,51 @@
+{
+  "_description": "Invoice total exceeds PO by >10% (Section 2.2(c)). Expected: ESCALATE to finance_controller, justification required, notification to FC + internal_audit (Section 6.4).",
+  "invoice": {
+    "invoice_number": "INV-11-99002",
+    "invoice_date": "2026-05-10",
+    "processing_date": "2026-05-14",
+    "grand_total": 1200000,
+    "total_taxable": 1080000,
+    "total_tax": 120000,
+    "cgst_total": 60000,
+    "sgst_total": 60000,
+    "igst_total": 0,
+    "place_of_supply": "27",
+    "is_handwritten": false,
+    "has_qr_code": true,
+    "qr_invoice_number": "INV-11-99002",
+    "qr_vendor_gstin": "06AKPD0371E1Z4",
+    "has_digital_signature": false,
+    "digital_signature_valid": null,
+    "duplicate_exists": false,
+    "deviation_age_hours": 0,
+    "lines": [
+      {"po_line_id": 1, "quantity": 10, "unit_rate": 120000}
+    ]
+  },
+  "po": {
+    "exists": true,
+    "is_active": true,
+    "total_amount": 1000000,
+    "is_goods_based": true,
+    "lines": [
+      {"id": 1, "quantity": 10, "unit_rate": 100000}
+    ]
+  },
+  "grn": {
+    "exists": true,
+    "grn_date": "2026-05-09",
+    "lines": [
+      {"po_line_id": 1, "quantity_received": 10}
+    ]
+  },
+  "vendor": {
+    "gstin": "06AKPD0371E1Z4",
+    "pan": "AKPD0371E",
+    "gstin_in_master": true,
+    "pan_matches_gstin": true,
+    "is_watchlist": false
+  },
+  "buyer": {"gstin_state_code": "27"},
+  "supply": {"is_intra_state": true}
+}
